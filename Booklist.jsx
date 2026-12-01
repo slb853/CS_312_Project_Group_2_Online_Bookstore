@@ -44,6 +44,13 @@ function BookList() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
+  const [refreshKey, setRefreshKey] = useState(0);        
+  const [adminStatus, setAdminStatus] = useState("");    
+  const [isAdminBusy, setIsAdminBusy] = useState(false);
+
+
+
+
   useEffect(() => {
     let isMounted = true;
 
@@ -72,7 +79,32 @@ function BookList() {
     return () => {
       isMounted = false;
     };
-  }, []);
+    //
+  }, [refreshKey]);
+
+
+async function runAdminAction(url, method, workingMessage, confirmText) {
+    if (confirmText && !window.confirm(confirmText)) return;
+
+    setIsAdminBusy(true);
+    setAdminStatus(workingMessage);
+    try {
+      const response = await fetch(url, { method });
+      const result = await readBooksResponse(response);
+      setAdminStatus(
+        result.added !== undefined
+          ? `Added ${result.added} new book(s).`
+          : "Database cleared."
+      );
+      setRefreshKey((key) => key + 1); 
+    } catch (error) {
+      setAdminStatus(error.message || "Something went wrong.");
+    } finally {
+      setIsAdminBusy(false);
+    }
+  }
+
+
 
   const filteredBooks = books.filter((book) => {
     const search = searchTerm.toLowerCase();
@@ -127,6 +159,35 @@ function BookList() {
               onChange={(event) => setSearchTerm(event.target.value)}
             />
           </div>
+
+ <div className="admin-buttons">
+            <button
+              type="button"
+              disabled={isAdminBusy}
+              onClick={() =>
+                runAdminAction("/api/admin/load-books", "POST", "Loading books")
+              }
+            >
+              Load Books
+            </button>
+            <button
+              type="button"
+              disabled={isAdminBusy}
+              onClick={() =>
+                runAdminAction(
+                  "/api/admin/books",
+                  "DELETE",
+                  "",
+                  "Delete ALL books from the database? This cannot be undone."
+                )
+              }
+            >
+              Clear Database
+            </button>
+            {adminStatus && <p role="status">{adminStatus}</p>}
+          </div>
+
+
 
           <h2 id="books">Browse Books</h2>
 

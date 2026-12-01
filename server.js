@@ -6,6 +6,7 @@ const app = express();
 
 const cors = require('cors');
 app.use(cors());
+const { seed, clearBooks } = require('./from-api');
 
 
 
@@ -34,44 +35,110 @@ async function bookAlreadyExists(isbn, title, author) {
 }
 
       //add book_id and make primary search now since using isbn caused issues
+
+
+const BOOK_SELECT = `
+  SELECT b.book_id, b.book_title, b.author, b.book_genre, b.publication_date,
+         b.book_description, b.book_isbn,
+         r.average_rating,
+         COALESCE(r.review_count, 0) AS review_count
+  FROM book_library b
+  LEFT JOIN (
+    SELECT book_id,
+           ROUND(AVG(rating), 1)::float AS average_rating,
+           COUNT(*)::int AS review_count
+    FROM reviews
+    GROUP BY book_id
+  ) r ON r.book_id = b.book_id`;
+
+
+const SEARCH_COLUMNS = {
+  title: ["book_title"],
+  author: ["author"],
+  genre: ["book_genre"],
+  all: ["book_title", "author", "book_genre"],
+};
+const COLUMN_LABELS = { book_title: "title", author: "author", book_genre: "genre" };
+
+function getField(value) {
+  return typeof value === "string" && Object.hasOwn(SEARCH_COLUMNS, value) ? value : "all";
+}
+
 app.get("/api/books", async (req, res) => {
   try {
-    const { rows } = await pool.query(
-      "SELECT  book_id, book_title, author, book_genre, publication_date, book_description, book_isbn FROM book_library ORDER BY book_title"
-    );
+    const { rows } = await pool.query(`${BOOK_SELECT} ORDER BY b.book_title`);
     res.json(rows);
   } catch (error) {
-    console.error("Could not retrieve books from book_library:", error);
-    res.status(500).json({ error: "Could not retrieve books from the database." });
+    console.error("Could not retrieve books:", error);
+    res.status(500).json({ error: "Could not retrieve books." });
   }
 });
 
-
-app.get("/api/books/:id", async (req, res) => {
+app.get("/api/books/search", async (req, res) => {
+  const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 100) : "";
+  const field = getField(req.query.field);
 
   try {
-    const id = Number(req.params.id);          
-    if (Number.isNaN(id)) {                    
-      return res.status(400).json({ error: "Book id must be a number." });
+    let sql = BOOK_SELECT;
+    const values = [];
+
+
+    if (q) {
+      sql += " WHERE " + SEARCH_COLUMNS[field].map((col) => `b.${col} ILIKE $1`).join(" OR ");
+      values.push(`%${q}%`);
     }
 
-    const { rows } = await pool.query(
-      "SELECT book_id, book_title, author, book_genre, publication_date, book_description, book_isbn FROM book_library WHERE book_id = $1",
-      [id]                                     //will replce $1 just placeholder
+
+    sql += " ORDER BY b.book_title";
+    const { rows } = await pool.query(sql, values);
+    res.json(rows);
+  } catch (error) {
+    console.error("Could not search books:", error);
+    res.status(500).json({ error: "Could not complete the search." });
+  }
+});
+
+app.get("/api/books/suggestions", async (req, res) => {
+  const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 100) : "";
+  if (!q) return res.json([]);
+  const field = getField(req.query.field);
+
+  try {
+    const selects = SEARCH_COLUMNS[field].map(
+      (col) =>
+        `SELECT DISTINCT ${col} AS value, '${COLUMN_LABELS[col]}' AS type FROM book_library WHERE ${col} ILIKE $1`
     );
 
-    if (rows.length === 0) {                   
-      return res.status(404).json({ error: "Book not found." });
-    }
-    res.json(rows[0]);                        
+
+    const sql = `SELECT value, type FROM (${selects.join(" UNION ALL ")}) AS s
+                 ORDER BY (value ILIKE $2) DESC, value LIMIT 8`;
+
+
+                 
+const { rows } = await pool.query(sql, [`%${q}%`, `${q}%`]);
+    res.json(rows);
   } catch (error) {
-    console.error("Could not retrieve book from book_library:", error);
-    res.status(500).json({ error: "Could not retrieve the book from the database." });
+    console.error("Could not load suggestions:", error);
+    res.status(500).json({ error: "Could not load suggestions." });
   }
 });
 
 
+//keep after search and suggest
+app.get("/api/books/:id", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const { rows } = await pool.query(`${BOOK_SELECT} WHERE b.book_id = $1`, [id]);
 
+    if (rows.length === 0) {
+      return res.status(404).json({ error: "Book not found." });
+    }
+    res.json(rows[0]);
+  } catch (error) {
+    console.error("Could not retrieve book", error);
+    res.status(500).json({ error: "Could not retrieve the book " });
+  }
+});
 
 app.post("/api/books", async (req, res) => {
   const body =
@@ -175,6 +242,30 @@ app.post("/books", async (req, res) => {
     res.status(500).send("Could not save the book. Check the server logs.");
   }
 });
+
+
+//load books and clear database. clear mostly for testing purposes but load is so that everyone can just click a button to run what was in
+//from-api.js
+app.post('/api/admin/load-books', async (req, res) => {
+  try {
+    const added = await seed();
+    res.json({ added });
+  } catch (err) {
+    res.status(500).json({ error: 'Books couldnt be loaded' });
+  }
+});
+
+app.delete('/api/admin/books', async (req, res) => {
+  try {
+    await clearBooks();
+    res.json({ cleared: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed' });
+  }
+});
+
+
+
 
 async function startServer() {
   try {

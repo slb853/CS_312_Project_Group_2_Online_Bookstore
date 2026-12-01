@@ -11,11 +11,14 @@ const pool = new Pool({
 });
 
 // below settings are changeable depending on how many books you want to add, all of it you can change
-const topics = ['fantasy']; 
-const BOOKS_PER_TOPIC = 25;                                
+const topics = ['romance', 'thriller', 'fantasy', 'horror', 'literature']; 
+const BOOKS_PER_TOPIC = 30;                                
 const REQUIRE_ISBN = true;                                 
 const FETCH_DESCRIPTIONS = true;                           
 
+
+//ok this so possible thing that needs change is that it will not load books if they are already loaded, need to figure out how to get it to skip 
+//to next 25 after loading the first 25
 
 
 
@@ -59,23 +62,22 @@ async function seed() {
         `?q=${encodeURIComponent(`subject:"${topic}"`)}` +
         `&limit=${BOOKS_PER_TOPIC}&fields=key,title,author_name,first_publish_year,isbn`;
 
-      const response = await fetch(url, { headers: HEADERS });   
+      const response = await fetch(url, { headers: HEADERS });
 
       if (!response.ok) {
         console.log(`Skipping "${topic}" (API said ${response.status})`);
-        continue;                                                
+        continue;
       }
 
       const data = await response.json();
 
-      for (const doc of data.docs || []) {                             
+      for (const doc of data.docs || []) {
 
         const isbn = pickIsbn13(doc.isbn);
-        if (REQUIRE_ISBN && !isbn) continue;                 
+        if (REQUIRE_ISBN && !isbn) continue;
 
         const title = clean(doc.title, 200);
 
-      
         const exists = await pool.query(
           'SELECT 1 FROM book_library WHERE book_title = $1',
           [title]
@@ -85,7 +87,6 @@ async function seed() {
         let description = null;
         if (FETCH_DESCRIPTIONS) {
           description = await getDescription(doc.key);
-                                 
         }
 
         await pool.query(
@@ -104,22 +105,23 @@ async function seed() {
         added++;
         console.log(`Added: ${title}`);
       }
-              
-      
-      
     }
 
-
-
-
-
-
     console.log(`Done. Added ${added} new book(s).`);
+    return added;                 
   } catch (error) {
     console.error('Failed:', error);
-  } finally {
-    await pool.end();                                            
+    throw error;                  
   }
+}                              
+
+
+async function clearBooks() {
+  await pool.query('TRUNCATE TABLE book_library RESTART IDENTITY CASCADE');
 }
 
-seed();
+module.exports = { seed, clearBooks };
+
+if (require.main === module) {
+  seed().catch(() => {}).finally(() => pool.end());
+}

@@ -206,3 +206,35 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+
+
+/* rating part and search parts*/
+.star-rating { margin: 4px 0; }
+.stars { position: relative; display: inline-block; font-size: 1.1rem; line-height: 1; white-space: nowrap; }
+.stars-empty { color: #ccc; }
+.stars-filled { position: absolute; top: 0; left: 0; overflow: hidden; white-space: nowrap; color: #f5a623; }
+.rating-text { margin-left: 6px; font-size: 0.9rem; }
+.no-rating { color: #888; font-size: 0.9rem; }
+.book-search { display: flex; gap: 8px; align-items: center; }
+.search-box { position: relative; flex: 1; }
+.search-box input { width: 100%; box-sizing: border-box; }
+.search-suggestions {
+  position: absolute; top: 100%; left: 0; right: 0; z-index: 10;
+  margin: 0; padding: 0; list-style: none;
+  background: #fff; color: #222;
+  border: 1px solid #ccc; border-radius: 0 0 6px 6px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+}
+.search-suggestions li {
+  display: flex; justify-content: space-between; gap: 12px;
+  padding: 8px 12px; cursor: pointer;
+}
+.search-suggestions li:hover,
+.search-suggestions li.highlighted { background: #eef3ff; }
+.suggestion-type { color: #777; text-transform: capitalize; }
+.admin-buttons {
+  margin: 12px 0; display: flex; gap: 8px;
+  align-items: center; flex-wrap: wrap;
+}
