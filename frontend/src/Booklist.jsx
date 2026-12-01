@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import AddBook from "./AddBook";
 import BookDetails from "./BookDetails";
 import StarRating from "./StarRating";
+import BookReview from "./BookReview";
+import BookReviews from "./BookReviews";
 
 
 
@@ -46,6 +48,7 @@ function BookList() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedBook, setSelectedBook] = useState(null);
   const [isAddingBook, setIsAddingBook] = useState(false);
+  const [showReviews, setShowReviews] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedGenre, setSelectedGenre] = useState("All");
@@ -259,10 +262,18 @@ return 0;
           >
             Add a book
           </button>
+        <button
+  type="button"
+  onClick={() => setShowReviews(true)}
+>
+  Reviews
+</button>
         </nav>
       </header>
 
-      {isAddingBook ? (
+{showReviews ? (
+  <BookReviews onBack={() => setShowReviews(false)} />
+) : isAddingBook ? (
         <AddBook
           onCancel={() => setIsAddingBook(false)}
           onBookCreated={(createdBook) => {

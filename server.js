@@ -264,7 +264,60 @@ app.delete('/api/admin/books', async (req, res) => {
   }
 });
 
+app.get("/api/reviews", async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT r.review_id, r.book_id, b.book_title, b.author,
+              r.reviewer_name, r.rating, r.feedback, r.created_at
+       FROM book_reviews r
+       JOIN book_library b ON b.book_id = r.book_id
+       ORDER BY r.created_at DESC, r.review_id DESC`
+    );
+    res.json(rows);
+  } catch (error) {
+    console.error("Could not retrieve book reviews:", error);
+    res.status(500).json({ error: "Could not retrieve reviews from the database." });
+  }
+});
 
+app.post("/api/books/:id/reviews", async (req, res) => {
+  const bookId = Number(req.params.id);
+  const body =
+    req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+  const reviewerName =
+    typeof body.reviewer_name === "string" ? body.reviewer_name.trim() : "";
+  const feedback = typeof body.feedback === "string" ? body.feedback.trim() : "";
+  const rating = body.rating;
+
+  if (
+    !Number.isInteger(bookId) ||
+    bookId < 1 ||
+    !Number.isInteger(rating) ||
+    rating < 1 ||
+    rating > 5 ||
+    reviewerName.length > 100 ||
+    !feedback ||
+    feedback.length > 1000
+  ) {
+    return res.status(400).json({ error: "Enter a rating and feedback to submit your review." });
+  }
+
+  try {
+    const book = await pool.query("SELECT 1 FROM book_library WHERE book_id = $1", [bookId]);
+    if (book.rows.length === 0) {
+      return res.status(404).json({ error: "Book not found." });
+    }
+
+    const { rows } = await pool.query(
+      "INSERT INTO book_reviews (book_id, reviewer_name, rating, feedback) VALUES ($1, $2, $3, $4) RETURNING review_id, book_id, reviewer_name, rating, feedback, created_at",
+      [bookId, reviewerName || null, rating, feedback]
+    );
+    res.status(201).json(rows[0]);
+  } catch (error) {
+    console.error("Could not save book review:", error);
+    res.status(500).json({ error: "Could not save your review to the database." });
+  }
+});
 
 
 async function startServer() {
