@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import AddBook from "./AddBook";
 import BookDetails from "./BookDetails";
 import StarRating from "./StarRating";
+import BookReview from "./BookReview";
+import BookReviews from "./BookReviews";
 
 
 
@@ -16,8 +18,8 @@ function toBook(book, index) {
     description: book.book_description || "No description provided.",
     publicationDate: book.publication_date || "",
     isbn,
-     averageRating: book.average_rating ?? null,   
-    reviewCount: book.review_count ?? 0,          
+     averageRating: book.average_rating ?? null,
+    reviewCount: book.review_count ?? 0,
     cover: isbn
       ? `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg`
       : "",
@@ -46,15 +48,20 @@ function BookList() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedBook, setSelectedBook] = useState(null);
   const [isAddingBook, setIsAddingBook] = useState(false);
+  const [showReviews, setShowReviews] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [selectedGenre, setSelectedGenre] = useState("All");
+  const [sortOption, setSortOption] = useState("default");
+
   const [loadError, setLoadError] = useState("");
 
-  const [refreshKey, setRefreshKey] = useState(0);        
-  const [adminStatus, setAdminStatus] = useState("");    
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [adminStatus, setAdminStatus] = useState("");
   const [isAdminBusy, setIsAdminBusy] = useState(false);
 
   const [activeQuery, setActiveQuery] = useState("");
-  
+
   const [suggestions, setSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
@@ -148,7 +155,7 @@ function BookList() {
     setSearchTerm(value);
     setShowSuggestions(true);
     if (!value.trim()) {
-      setActiveQuery(""); 
+      setActiveQuery("");
     }
   }
 
@@ -182,13 +189,57 @@ async function runAdminAction(url, method, workingMessage, confirmText) {
           ? `Added ${result.added} new book(s).`
           : "Database cleared."
       );
-      setRefreshKey((key) => key + 1); 
+      setRefreshKey((key) => key + 1);
     } catch (error) {
       setAdminStatus(error.message || "Something went wrong.");
     } finally {
       setIsAdminBusy(false);
     }
   }
+const genres = [
+  "All",
+  ...new Set(books.map((book) => book.genre).filter(Boolean)),
+];
+
+
+
+const filteredBooks = books.filter((book) => {
+  const search = searchTerm.toLowerCase();
+
+  const matchesSearch =
+    (book.book_title || "").toLowerCase().includes(search) ||
+    (book.author || "").toLowerCase().includes(search) ||
+    (book.book_genre || "").toLowerCase().includes(search);
+
+  const matchesGenre =
+    selectedGenre === "All" ||
+    book.genre === selectedGenre;
+
+  return matchesSearch && matchesGenre;
+});
+
+const sortedBooks = [...filteredBooks].sort((a, b) => {
+  if (sortOption === "newest") {
+    return new Date(b.publicationDate) - new Date(a.publicationDate);
+  }
+
+  if (sortOption === "oldest") {
+    return new Date(a.publicationDate) - new Date(b.publicationDate);
+  }
+if (sortOption === "genre") {
+  return (a.genre || "").localeCompare(b.genre || "");
+}
+
+if (sortOption === "rating") {
+  return (
+    Number(b.averageRating || 0) -
+    Number(a.averageRating || 0)
+  );
+}
+
+return 0;
+});
+
 
 
 
@@ -211,10 +262,18 @@ async function runAdminAction(url, method, workingMessage, confirmText) {
           >
             Add a book
           </button>
+        <button
+  type="button"
+  onClick={() => setShowReviews(true)}
+>
+  Reviews
+</button>
         </nav>
       </header>
 
-      {isAddingBook ? (
+{showReviews ? (
+  <BookReviews onBack={() => setShowReviews(false)} />
+) : isAddingBook ? (
         <AddBook
           onCancel={() => setIsAddingBook(false)}
           onBookCreated={(createdBook) => {
@@ -235,9 +294,9 @@ async function runAdminAction(url, method, workingMessage, confirmText) {
 
       ) : (
         <main>
-   
+
    <form className="book-search" role="search" onSubmit={handleSearchSubmit}>
-            < 
+            <
             ></>
 
 
@@ -311,6 +370,33 @@ async function runAdminAction(url, method, workingMessage, confirmText) {
           </div>
 
 
+<div className="book-filters">
+  <label htmlFor="genre-filter">Filter by Genre: </label>
+  <select
+    id="genre-filter"
+    value={selectedGenre}
+    onChange={(e) => setSelectedGenre(e.target.value)}
+  >
+    {genres.map((genre) => (
+      <option key={genre} value={genre}>
+        {genre}
+      </option>
+    ))}
+  </select>
+
+<label htmlFor="sort-option">Sort Books By: </label>
+<select
+  id="sort-option"
+  value={sortOption}
+  onChange={(e) => setSortOption(e.target.value)}
+>
+  <option value="default">Default Order</option>
+  <option value="newest">Publication Date (Newest First)</option>
+  <option value="oldest">Publication Date (Oldest First)</option>
+  <option value="genre">Genre (A-Z)</option>
+  <option value="rating">Highest Rated</option>
+</select>
+</div>
 
           <h2 id="books">Browse Books</h2>
 
@@ -328,7 +414,7 @@ async function runAdminAction(url, method, workingMessage, confirmText) {
                 {books.length === 0 ? (
                   <p className="no-results">No books are in the database yet.</p>
                 ) : (
-                  books.map((book) => (
+                  sortedBooks.map((book) => (
                     <article className="book-card" key={book.id}>
                       {book.cover ? (
                         <img

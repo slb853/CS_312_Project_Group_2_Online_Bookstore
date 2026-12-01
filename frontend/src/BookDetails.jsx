@@ -1,4 +1,5 @@
 import StarRating from "./StarRating"; 
+import BookReview from "./BookReview";
 
 function BookDetails({ book, onBack }) {
   return (
@@ -33,6 +34,7 @@ function BookDetails({ book, onBack }) {
           </dl>
         </div>
       </article>
+      <BookReview bookId={book.id} />
     </main>
   );
 }
