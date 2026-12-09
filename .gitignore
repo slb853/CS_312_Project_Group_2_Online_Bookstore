@@ -16,3 +16,10 @@ build/
 # Operating system files
 .DS_Store
 Thumbs.db
+
+# Legacy frontend build output
+/assets/
+/index.html
+
+# Temporary integration reference file
+/Anna-server-reference.js
