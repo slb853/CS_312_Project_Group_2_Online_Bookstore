@@ -47,7 +47,7 @@ const BOOK_SELECT = `
     SELECT book_id,
            ROUND(AVG(rating), 1)::float AS average_rating,
            COUNT(*)::int AS review_count
-    FROM reviews
+    FROM book_reviews
     GROUP BY book_id
   ) r ON r.book_id = b.book_id`;
 
